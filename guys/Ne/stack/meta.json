@@ -1,0 +1,161 @@
+{
+  "element": "Ne",
+  "number": 10,
+  "name": "Novi",
+  "version": 2,
+  "concept": "a puffy neon diner-sign star standing on its two lower points (plum rubber electrode boots), side points for arms; lit glass body magenta rim -> hot pink -> pale hot core, a hot-orange sign tube round the rim on both faces, an electric-cyan \"new!\" sparkle at its shoulder (neos = new, nova = new star)",
+  "format": "horizontal slice strip, ground slice on the left, roof on the right",
+  "sliceCount": 44,
+  "sliceW": 48,
+  "sliceH": 48,
+  "stripW": 2112,
+  "stripH": 48,
+  "frontAxis": "+y (slice row increasing = front, faces the camera at turn 0)",
+  "layerSpacing": 1.0,
+  "squash": 0.54,
+  "defaultYaw": -0.26,
+  "outline": "#261b16",
+  "suggestedScale": {
+    "tile64": 1,
+    "zoom256": 4
+  },
+  "manifestLine": "Ne: { slices: 44, w: 48, h: 48, squash: 0.54, spacing: 1, outline: '#261b16' }",
+  "lighting": "baked, dex model: normal . (0.56, 0.54, 0.63) * AO, 2x2 ordered dither, 4-tone ramp thresholds .34/.57/.84 on the boots; glass, tube and sparkle are emissive (unlit): tone = depth inside the star + camera facing + a touch of key light, thresholds .28/.52/.78; geometry 2x supersampled. Idle/turntable/still frames carry a baked pixel-glow halo (dithered alpha rings, hot pink) + warm floor spill; strip.png has no halo.",
+  "materials": {
+    "glass": {
+      "ramp": [
+        [
+          200,
+          18,
+          104
+        ],
+        [
+          255,
+          44,
+          140
+        ],
+        [
+          255,
+          128,
+          188
+        ],
+        [
+          255,
+          232,
+          242
+        ]
+      ],
+      "emissive": true
+    },
+    "tube": {
+      "ramp": [
+        [
+          226,
+          64,
+          26
+        ],
+        [
+          255,
+          122,
+          40
+        ],
+        [
+          255,
+          186,
+          82
+        ],
+        [
+          255,
+          244,
+          200
+        ]
+      ],
+      "emissive": true
+    },
+    "sparkle": {
+      "ramp": [
+        [
+          40,
+          200,
+          250
+        ],
+        [
+          110,
+          232,
+          255
+        ],
+        [
+          180,
+          248,
+          255
+        ],
+        [
+          240,
+          255,
+          255
+        ]
+      ],
+      "emissive": true
+    },
+    "boot": {
+      "ramp": [
+        [
+          34,
+          22,
+          48
+        ],
+        [
+          56,
+          38,
+          74
+        ],
+        [
+          84,
+          64,
+          106
+        ],
+        [
+          122,
+          100,
+          146
+        ]
+      ]
+    }
+  },
+  "files": {
+    "strip": "strip.png",
+    "stripDim": "strip_dim.png (same geometry, sign off: for a live buzz)",
+    "viewer": "viewer.html",
+    "turntable": [
+      "turntable.gif",
+      "turntable_frames/turn_XX.png (48 frames, 64x64, halo baked)"
+    ],
+    "idle": [
+      "idle_64.gif",
+      "idle_256.gif",
+      "idle/idle_XX.png (32 frames @ 12 fps, 64x64)",
+      "idle_256/idle_XX.png (32 frames @ 12 fps, 256x256, 4x nearest)"
+    ],
+    "still": "still_64.png",
+    "still256": "still_256.png"
+  },
+  "previewFrames": {
+    "size": [
+      64,
+      64
+    ],
+    "groundY": 59,
+    "turntableFrames": 48,
+    "idleFrames": 32,
+    "fps": 12
+  },
+  "frames": {
+    "64": {
+      "dir": "idle"
+    },
+    "256": {
+      "dir": "idle_256"
+    }
+  },
+  "idleNote": "neon star idle: breathe with a glow pulse, crouch, \"yay\" hop with both arms up and happy eyes, squash landing, settle, then a neon-sign buzz (two flicker drops, halo cut), a show-off wink + grin, and a blink; the cyan sparkle twinkles and turns all loop. Yaw sways +-0.12 about -0.26. strip.png stays the rest pose (fallback)."
+}

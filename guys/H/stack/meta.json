@@ -1,0 +1,57 @@
+{
+  "element": "H",
+  "name": "Proto",
+  "version": 2,
+  "format": "horizontal slice strip, ground slice on the left, roof on the right",
+  "sliceCount": 43,
+  "sliceW": 44,
+  "sliceH": 44,
+  "stripW": 1892,
+  "stripH": 44,
+  "frontAxis": "+y (slice row increasing = front, faces the camera at turn 0)",
+  "layerSpacing": 1.0,
+  "squash": 0.54,
+  "defaultYaw": -0.26,
+  "outline": "#261b16",
+  "suggestedScale": {
+    "tile64": 1,
+    "zoom256": 4
+  },
+  "manifestLine": "H: { slices: 43, w: 44, h: 44, squash: 0.54, spacing: 1, outline: '#261b16' }",
+  "lighting": "baked, dex model: normal . (0.56, 0.54, 0.63) * AO, 2x2 ordered dither, 4-tone ramp thresholds .34/.57/.84, geometry 2x supersampled",
+  "files": {
+    "strip": "strip.png",
+    "viewer": "viewer.html",
+    "turntable": [
+      "turntable.gif",
+      "turntable_frames/turn_XX.png (48 frames, 1x)"
+    ],
+    "idle": [
+      "idle_64.gif",
+      "idle_256.gif",
+      "idle/idle_XX.png (48 frames @ 12 fps, 64x64)",
+      "idle_256/idle_XX.png (48 frames @ 12 fps, 256x256, 4x nearest)"
+    ],
+    "still": "still_64.png",
+    "still256": "still_256.png"
+  },
+  "previewFrames": {
+    "size": [
+      64,
+      64
+    ],
+    "groundY": 60,
+    "turntableFrames": 48,
+    "idleFrames": 48,
+    "fps": 12
+  },
+  "frames": {
+    "64": {
+      "dir": "idle"
+    },
+    "256": {
+      "dir": "idle_256"
+    }
+  },
+  "idleNote": "NUMBER ONE!: bobs on its tether waving hi, spots you ('!'), tugs upward kicking until the string goes taut, pumps the #1 foam finger four times yelling >< with sparkles, gets so excited it inflates and flushes H-alpha crimson, POP (a tiny harmless fusion flash), shrinks sheepish on a slack string with pink wisps and a sweat drop, floats back up happy, blinks. Yaw sways +-0.10 about -0.26; the sandbag never moves. strip.png stays the rest pose (fallback)."
+}
