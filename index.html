@@ -55,8 +55,14 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   font-size:.64rem;color:var(--ink-muted);pointer-events:none}
 .legend span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 .legend i{width:10px;height:10px;border-radius:3px;border:1.5px solid #2E1C20}
+/* wide screens: the key is a fixed vertical column in the empty left margin (pointer-events stay off, so pan / zoom pass straight through to the stage).
+   Narrower or very short windows keep the wrapped strip along the bottom. Same query string as LEG_MQ in the script. */
+@media (min-width:1100px) and (min-height:560px){
+  .legend{flex-direction:column;flex-wrap:nowrap;gap:9px;max-width:none;bottom:auto;top:calc(50% + 16px);transform:translateY(-50%);transition:opacity .22s ease}
+  /* the detail card frames its tile in the left space, right where the column sits: the key steps aside while the card is open */
+  .dex-scrim.open~.legend{opacity:0}
+}
 .foot-hint{position:fixed;right:var(--pad);bottom:var(--pad);font-size:.66rem;color:var(--ink-muted);pointer-events:none;text-align:right}
-.fan-note{position:fixed;left:0;right:0;bottom:1px;text-align:center;font-size:.54rem;line-height:1.2;color:var(--ink-muted);opacity:.85;pointer-events:none;font-style:normal;white-space:nowrap}
 /* ---------- dex detail card (NeonMiniDex detail view, as a floating card) */
 .top{z-index:40}
 .dex-scrim{position:fixed;inset:0;z-index:20;background:rgba(246,242,234,.34);opacity:0;visibility:hidden;touch-action:none;
@@ -177,16 +183,15 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 <div id="stage"><canvas id="gl"></canvas><canvas id="sprites"></canvas></div>
 <div id="grain"></div>
 <header class="top">
-  <div><h1 class="brand">Gemini Periodic Table</h1><p class="hint">every Gemini model is an element · collect all 118</p></div>
+  <div><h1 class="brand">Gemini Periodic Table</h1><p class="hint">every Gemini model is an element</p></div>
   <div class="top-end">
     <div class="counter" aria-live="polite"><span class="counter-line"><b id="count">0</b> / 118 released</span><div class="bar"><i id="bar"></i></div></div>
     <button class="action-btn" id="fit" type="button" title="Fit the table to the screen (or double-click empty space)">Fit</button>
   </div>
 </header>
-<div class="legend" id="legend"></div>
 <div class="foot-hint">drag to pan · scroll or pinch to zoom · tap a tile</div>
-<div class="fan-note">Unofficial fan tracker · not affiliated with Google</div>
 <div class="dex-scrim" id="dexScrim"></div>
+<div class="legend" id="legend"></div>
 <div class="dex-layer">
   <section class="dex" id="dex" role="dialog" aria-modal="true" aria-labelledby="dexName" tabindex="-1">
     <button class="dex-x" id="dexClose" type="button" aria-label="Close (Esc)" title="Close (Esc)">
@@ -249,6 +254,9 @@ function slotOf(n) { // [col 1..18, row] ; f-block rows 8.25 / 9.25
 const T = { W: 1.0, H: 1.16, D: 0.2, B: 0.06, R: 0.15, SEG: 6, PX: 1.15, PY: 1.31, LIFT: 0.26 };
 T.hwA = T.W / 2 - T.B; T.hhA = T.H / 2 - T.B; T.rA = T.R - T.B;
 const SLOT = { cx: 0, cy: -0.085, w: 0.5, h: 0.46 };      // little-guy slot on the front face (dex card aspect 56:52)
+// hover lift feel (see updateHover): the tile under the cursor rises, grows and tilts toward the cursor; the others follow a gaussian
+// of their distance (in tile pitches) from the cursor. Each tile's lift is a damped spring, so a sweep rolls a smooth wave.
+const HOVER = { rise: 0.5, grow: 0.12, tilt: 0.18, sigma: 0.72, k: 150, zeta: 0.72, tiltRate: 11 };
 const EL = NAMES.map(([sym, name], i) => {
   const n = i + 1, [c, r] = slotOf(n), cat = CATS.find((k) => k.n.includes(n));
   return { n, sym, name, cat, x: (c - 1) * T.PX, y: -(r - 1) * T.PY, released: false, sprite: null, idx: i };
@@ -375,8 +383,9 @@ const COMMON = /* glsl */`
 #define ACCENT ${hexv('#d45b35')}
 #define RUST ${hexv('#8e3b2c')}
 #define CREAM ${hexv('#f2ecdf')}
-uniform float uTime, uHover, uHoverAmt, uBoil, uPx;
-uniform vec2 uTilt;
+uniform float uTime, uBoil, uPx;
+#define LIFTH ${HOVER.rise.toFixed(3)}     // hover rise toward the viewer, world units at lift 1
+#define LSCALE ${HOVER.grow.toFixed(3)}    // hover growth (scale) at lift 1
 float hash1(float n){ return fract(sin(n) * 43758.5453); }
 float vnoise(float x){ float i = floor(x), f = fract(x); return mix(hash1(i), hash1(i + 1.0), f * f * (3.0 - 2.0 * f)); }
 float spring(float t){ return t < 0.0 ? 0.0 : exp(-t * 7.0) * sin(t * 21.0); }`;
@@ -384,35 +393,36 @@ const COMMON_V = COMMON + /* glsl */`
 attribute vec3 iPos;    // x, y, float phase
 attribute vec3 iColor;
 attribute vec4 iData;   // atlas index, released, X start time, has sprite
-// shared tile transform: idle float, hover lift + tilt, cross-off pop
+attribute vec3 iHov;    // eased hover lift (0 at rest, 1 under the cursor, a little over while it springs), cursor tilt x, y
+// shared tile transform: idle float, hover lift (rise + grow + cursor tilt), cross-off pop.
+// The 2D guy overlay repeats exactly this maths in tileFeet() (JS) so the sprite rides the lift.
 vec3 tileXform(vec3 p, inout vec3 n){
-  float idx = float(gl_InstanceID);
   float ph = iPos.z;
   float bob = sin(uTime * 1.25 + ph) * 0.045 + sin(uTime * 0.67 + ph * 1.9) * 0.025;
-  float hov = abs(idx - uHover) < 0.5 ? uHoverAmt : 0.0;
+  float L = iHov.x, tl = clamp(L, 0.0, 1.0);
   float age = uTime - iData.z;
   float pop = iData.y > 0.5 ? 0.06 * spring(age - 0.30) + 0.09 * spring(age - 0.68) : 0.0;
   vec3 c = vec3(0.0, 0.0, ${(T.D / 2).toFixed(3)});
-  p -= c; p *= vec3(1.0 + pop, 1.0 + pop, 1.0 + pop * 0.6);
-  float ax = (sin(uTime * 0.83 + ph * 1.3) * 0.018) + hov * uTilt.y * 0.22;
-  float ay = (sin(uTime * 0.71 + ph * 0.7) * 0.022) + hov * uTilt.x * 0.22;
+  p -= c; p *= vec3(1.0 + pop + L * LSCALE, 1.0 + pop + L * LSCALE, 1.0 + pop * 0.6 + L * LSCALE);
+  float ax = (sin(uTime * 0.83 + ph * 1.3) * 0.018) + iHov.z * tl * ${HOVER.tilt.toFixed(3)};
+  float ay = (sin(uTime * 0.71 + ph * 0.7) * 0.022) + iHov.y * tl * ${HOVER.tilt.toFixed(3)};
   mat3 rx = mat3(1.0, 0.0, 0.0, 0.0, cos(ax), sin(ax), 0.0, -sin(ax), cos(ax));
   mat3 ry = mat3(cos(ay), 0.0, -sin(ay), 0.0, 1.0, 0.0, sin(ay), 0.0, cos(ay));
   p = ry * rx * p; n = ry * rx * n;
-  return p + c + vec3(iPos.xy, ${T.LIFT.toFixed(3)} + bob + hov * 0.16 + pop * 0.4);
+  return p + c + vec3(iPos.xy, ${T.LIFT.toFixed(3)} + bob + L * LIFTH + pop * 0.4);
 }`;
 const TILE_VS = COMMON_V + /* glsl */`
 attribute vec2 aHull; attribute float aFace, aT;
-varying vec3 vLocal, vN, vColor; varying float vFace, vT; varying vec4 vData; varying float vSeed;
+varying vec3 vLocal, vN, vColor; varying float vFace, vT; varying vec4 vData; varying float vSeed, vLift;
 void main(){
   vec3 n = normal;
   vec3 w = tileXform(position, n);
-  vLocal = position; vN = n; vColor = iColor; vFace = aFace; vT = aT; vData = iData; vSeed = iPos.z;
+  vLocal = position; vN = n; vColor = iColor; vFace = aFace; vT = aT; vData = iData; vSeed = iPos.z; vLift = clamp(iHov.x, 0.0, 1.0);
   gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
 }`;
 const TILE_FS = COMMON + /* glsl */`
 uniform sampler2D uAtlas, uSil;
-varying vec3 vLocal, vN, vColor; varying float vFace, vT; varying vec4 vData; varying float vSeed;
+varying vec3 vLocal, vN, vColor; varying float vFace, vT; varying vec4 vData; varying float vSeed, vLift;
 float sdRound(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
 vec3 lift(vec3 c, float t){ return mix(c, PAPERLIFT, t); }
 vec3 press(vec3 c, float t){ return mix(c, INK, t); }
@@ -445,7 +455,7 @@ void main(){
   if (face < 0.5) {
     // ---- front face
     vec2 p = vLocal.xy;
-    col = mix(base, PAPERLIFT, 0.06);
+    col = mix(base, PAPERLIFT, 0.06 + 0.1 * vLift);
     float aa = aaP;
     // little-guy slot
     if (vData.w < 0.5) {
@@ -477,8 +487,8 @@ void main(){
       float core = 1.0 - smoothstep(-aa, aa, d + 0.012);
       float streak = 0.5 + 0.5 * sin((p.x + p.y) * 140.0 + vnoise((p.x - p.y) * 30.0) * 4.0);
       vec3 mk = mix(ACCENT, lift(ACCENT, 0.25), streak * 0.35);
-      col = mix(col, RUST, rim);
-      col = mix(col, mk, core);
+      vec3 xc = mix(mix(col, RUST, rim), mk, core);
+      col = mix(col, xc, 0.4);      // whole marker X at 40% opacity
     }
     // printed text (atlas, one element per channel)
     float k = vData.x, cell = floor(k / 4.0), chn = k - cell * 4.0;
@@ -493,9 +503,9 @@ void main(){
     crease = 1.0 - smoothstep(cw - 0.7, cw + 0.7, dpx);
   } else if (face < 1.5) {
     // ---- bevel: 3-tone stepped by facing (STYLE.md 3)
-    if (lit > 0.35) col = lift(base, 0.22);
+    if (lit > 0.35) col = lift(base, 0.22 + 0.3 * vLift);                       // raised: the lit bevel catches a brighter rim
     else if (lit < -0.35) { col = press(base, 0.14); hatchA = 0.2; }
-    else col = mix(base, PAPERLIFT, 0.04);
+    else col = mix(base, PAPERLIFT, 0.04 + 0.12 * vLift);
     float fw = fwT;
     float w = wob(vLocal.xy) * 1.2;
     crease = max(1.0 - smoothstep(cw - 0.7, cw + 0.7, vT / fw + w), 1.0 - smoothstep(cw - 0.7, cw + 0.7, (1.0 - vT) / fw + w));
@@ -536,30 +546,66 @@ void main(){
 const HULL_FS = COMMON + `void main(){ gl_FragColor = vec4(INK, 1.0); }`;
 // hatched offset "sticker" shadow on the paper (bot-studio UI cards, STYLE.md 5 / 6)
 const SHADOW_VS = COMMON_V + /* glsl */`
-varying vec2 vP; varying float vH;
+varying vec2 vP; varying float vH, vL;
 void main(){
   vec3 n = vec3(0.0, 0.0, 1.0);
   vec3 c = tileXform(vec3(0.0, 0.0, 0.0), n);           // tile back centre, after float / hover
   float h = c.z;                                          // height above the paper
-  vec2 off = vec2(0.16, -0.2) * h;                        // light from the upper left
-  vec2 p = position.xy * vec2(${(T.W + 0.3).toFixed(2)}, ${(T.H + 0.3).toFixed(2)});
-  vP = p; vH = h;
+  float L = clamp(iHov.x, 0.0, 1.0);
+  vec2 off = vec2(0.16, -0.2) * h;                        // light from the upper left: the shadow slides away as the tile rises
+  vec2 p = position.xy * vec2(${(T.W + 0.56).toFixed(2)}, ${(T.H + 0.56).toFixed(2)});
+  vP = p; vH = h; vL = L;
   gl_Position = projectionMatrix * viewMatrix * vec4(vec3(c.xy + off + p, 0.0), 1.0);
 }`;
 const SHADOW_FS = COMMON + /* glsl */`
-varying vec2 vP; varying float vH;
+varying vec2 vP; varying float vH, vL;
 float sdRound(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
 void main(){
-  float sd = sdRound(vP, vec2(${(T.W / 2).toFixed(3)}, ${(T.H / 2).toFixed(3)}), ${T.R.toFixed(3)});
+  float gro = 1.0 + 0.2 * vL;                             // a raised tile throws a bigger shadow...
+  float sd = sdRound(vP, vec2(${(T.W / 2).toFixed(3)}, ${(T.H / 2).toFixed(3)}) * gro, ${T.R.toFixed(3)} * gro);
   float aa = length(fwidth(vP));
-  float inside = 1.0 - smoothstep(-aa, aa, sd);
+  float fe = 0.012 + 0.07 * vL;                           // ...with a softer edge
+  float inside = 1.0 - smoothstep(-fe - aa, fe + aa, sd);
   if (inside <= 0.0) discard;
   float u = dot(vP, normalize(vec2(0.74, 0.67))) / 0.052;   // -48 deg stripes
   float fu = fwidth(u);
   float lw = max(0.13, fu * 0.6);
   float line = 1.0 - smoothstep(lw - fu, lw + fu, abs(fract(u) - 0.5));
   float dense = smoothstep(0.6, 0.3, fu);
-  float a = mix(0.10, 0.55 * line, dense) * inside * clamp(1.25 - vH * 0.9, 0.5, 1.0);
+  float a = mix(0.10, 0.55 * line, dense) * inside * clamp(1.25 - (vH - vL * LIFTH * 0.6) * 0.9, 0.5, 1.0) * (1.0 - 0.1 * vL);
+  gl_FragColor = vec4(INK, a);
+}`;
+// the shadow a raised tile throws onto its neighbours' faces (the paper shadow above is hidden under them in a dense grid).
+// A quad at a height just over the neighbours' front faces, depth-tested: faces higher than it hide it, so a tile never shades a higher one.
+const LSHADOW_VS = COMMON_V + /* glsl */`
+varying vec2 vP, vQ; varying float vL;
+void main(){
+  vec3 n = vec3(0.0, 0.0, 1.0);
+  vec3 c = tileXform(vec3(0.0, 0.0, 0.0), n);
+  float L = clamp(iHov.x, 0.0, 1.0), rise = L * LIFTH;
+  vec2 off = vec2(0.2, -0.25) * (0.1 + 1.3 * rise);
+  vec2 p = position.xy * vec2(${(T.W + 0.56).toFixed(2)}, ${(T.H + 0.56).toFixed(2)});
+  vP = p; vQ = p + off; vL = L;
+  gl_Position = projectionMatrix * viewMatrix * vec4(vec3(c.xy + off + p, ${(T.LIFT + T.D).toFixed(3)} + 0.1 + 0.5 * rise), 1.0);
+}`;
+const LSHADOW_FS = COMMON + /* glsl */`
+varying vec2 vP, vQ; varying float vL;
+float sdRound(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
+void main(){
+  float L = vL;
+  vec2 hs = vec2(${(T.W / 2).toFixed(3)}, ${(T.H / 2).toFixed(3)}) * (1.0 + LSCALE * L);
+  float rr = ${T.R.toFixed(3)} * (1.0 + LSCALE * L);
+  float aa = length(fwidth(vP));
+  float fe = 0.02 + 0.06 * L;
+  float inside = 1.0 - smoothstep(-fe - aa, fe + aa, sdRound(vP, hs, rr));          // this tile's footprint, shifted away from the light, soft edge
+  float own = smoothstep(0.0, aa * 2.0 + 0.01, sdRound(vQ, hs, rr));               // never over the tile itself
+  if (inside * own <= 0.0 || L < 0.01) discard;
+  float u = dot(vP, normalize(vec2(0.74, 0.67))) / 0.052;
+  float fu = fwidth(u);
+  float lw = max(0.13, fu * 0.6);
+  float line = 1.0 - smoothstep(lw - fu, lw + fu, abs(fract(u) - 0.5));
+  float dense = smoothstep(0.6, 0.3, fu);
+  float a = mix(0.12, 0.62 * line, dense) * inside * own * smoothstep(0.0, 0.4, L);
   gl_FragColor = vec4(INK, a);
 }`;
 
@@ -575,7 +621,7 @@ const camera = new THREE.PerspectiveCamera(FOV, 1, 0.5, 400);
 const ZF = T.LIFT + T.D;            // the tile front plane
 
 const uniforms = {
-  uTime: { value: 0 }, uHover: { value: -1 }, uHoverAmt: { value: 0 }, uTilt: { value: new THREE.Vector2() },
+  uTime: { value: 0 },
   uBoil: { value: 0 }, uPx: { value: 1 }, uHullW: { value: 0.02 },
   uAtlas: { value: buildAtlas() }, uSil: { value: buildSilhouette() },
 };
@@ -589,37 +635,55 @@ EL.forEach((e, i) => {
 });
 const aPos = new THREE.InstancedBufferAttribute(iPos, 3), aCol = new THREE.InstancedBufferAttribute(iColor, 3);
 const aData = new THREE.InstancedBufferAttribute(iData, 4); aData.setUsage(THREE.DynamicDrawUsage);
-geo.setAttribute('iPos', aPos); geo.setAttribute('iColor', aCol); geo.setAttribute('iData', aData);
+// per-tile hover state, updated every frame by updateHover(): lift (eased spring), cursor tilt x, y. Shared by the tile, hull and shadow draws.
+const hov = new Float32Array(118 * 3), hovVel = new Float32Array(118), hovTilt = new Float32Array(118 * 2);
+const aHov = new THREE.InstancedBufferAttribute(hov, 3); aHov.setUsage(THREE.DynamicDrawUsage);
+const cursor = { on: false, x: 0, y: 0 };      // last mouse / pen position over the table (never touch); off while dragging, over the card or off the page
+let hoverEl = null;                            // the tile under the cursor
+geo.setAttribute('iPos', aPos); geo.setAttribute('iColor', aCol); geo.setAttribute('iData', aData); geo.setAttribute('iHov', aHov);
 geo.instanceCount = 118;
 const hullGeo = new THREE.InstancedBufferGeometry();
-for (const k of ['position', 'normal', 'aHull', 'aFace', 'aT', 'iPos', 'iColor', 'iData']) hullGeo.setAttribute(k, geo.getAttribute(k));
+for (const k of ['position', 'normal', 'aHull', 'aFace', 'aT', 'iPos', 'iColor', 'iData', 'iHov']) hullGeo.setAttribute(k, geo.getAttribute(k));
 hullGeo.instanceCount = 118;
 const shGeo = new THREE.InstancedBufferGeometry();
 shGeo.setAttribute('position', new THREE.Float32BufferAttribute([-.5, -.5, 0, .5, -.5, 0, .5, .5, 0, -.5, -.5, 0, .5, .5, 0, -.5, .5, 0], 3));
-for (const k of ['iPos', 'iColor', 'iData']) shGeo.setAttribute(k, geo.getAttribute(k));
+for (const k of ['iPos', 'iColor', 'iData', 'iHov']) shGeo.setAttribute(k, geo.getAttribute(k));
 shGeo.instanceCount = 118;
 
 const mk = (vs, fs, o = {}) => new THREE.ShaderMaterial({ uniforms, vertexShader: vs, fragmentShader: fs, ...o });
 const tiles = new THREE.Mesh(geo, mk(TILE_VS, TILE_FS));
 const hull = new THREE.Mesh(hullGeo, mk(HULL_VS, HULL_FS, { side: THREE.BackSide }));
 const shadows = new THREE.Mesh(shGeo, mk(SHADOW_VS, SHADOW_FS, { transparent: true, depthWrite: false }));
-for (const m of [tiles, hull, shadows]) { m.frustumCulled = false; scene.add(m); }
-shadows.renderOrder = -1;
+const lshadows = new THREE.Mesh(shGeo, mk(LSHADOW_VS, LSHADOW_FS, { transparent: true, depthWrite: false }));
+for (const m of [tiles, hull, shadows, lshadows]) { m.frustumCulled = false; scene.add(m); }
+shadows.renderOrder = -1; lshadows.renderOrder = 0;
 
 // ---------------------------------------------------------------- camera: pan / inertia / zoom-to-cursor / pinch / fit / focus
 const cam = { x: 0, y: 0, d: 30, vx: 0, vy: 0, tween: null };
 let VW = 1, VH = 1, fitD = 30, minD = 3, maxD = 60;
-function chromeInsets() { const m = VW < 640; return { top: m ? 84 : 96, bottom: m ? 92 : 64, side: m ? 10 : 28 }; }
+const LEG_MQ = window.matchMedia('(min-width:1100px) and (min-height:560px)');   // legend as a left column (see .legend in the CSS)
+const legendEl = document.getElementById('legend');
+function chromeInsets() {
+  const m = VW < 640, side = m ? 10 : 28;
+  // room the table must leave on the left for the fixed legend column (legend right edge + 22 px breathing space)
+  const left = LEG_MQ.matches ? Math.max(side, Math.ceil(legendEl.getBoundingClientRect().right) + 22) : side;
+  return { top: m ? 84 : 96, bottom: m ? 92 : 64, side, left };
+}
 function computeFit() {
-  const ins = chromeInsets(), aw = Math.max(50, VW - 2 * ins.side), ah = Math.max(50, VH - ins.top - ins.bottom);
+  const ins = chromeInsets(), ah = Math.max(50, VH - ins.top - ins.bottom);
   const tw = BOUNDS.x1 - BOUNDS.x0 + 0.3, th = BOUNDS.y1 - BOUNDS.y0 + 0.3;
   // visible world height at distance d = 2 d tan; we need th to span ah px, tw to span aw px
-  const dH = th / (2 * TAN) * (VH / ah), dW = tw / (2 * TAN) * (VH / aw);
-  fitD = Math.max(dH, dW);
+  const dH = th / (2 * TAN) * (VH / ah), dWFor = (aw) => tw / (2 * TAN) * (VH / Math.max(50, aw));
+  let d = Math.max(dH, dWFor(VW - 2 * ins.side));
+  const tablePx = (dd) => tw * VH / (2 * dd * TAN);
+  // the centred table would run into the legend column: shrink it into the space right of the legend if width-bound
+  if ((VW - tablePx(d)) / 2 < ins.left) d = Math.max(dH, dWFor(VW - ins.left - ins.side));
+  fitD = d;
   minD = T.H / (0.62 * 2 * TAN); maxD = fitD * 1.5;
   const cx = (BOUNDS.x0 + BOUNDS.x1) / 2, cy = (BOUNDS.y0 + BOUNDS.y1) / 2;
   const shift = ((ins.top - ins.bottom) / 2) / VH * 2 * fitD * TAN;   // centre in the free area
-  return { x: cx, y: cy + shift, d: fitD };
+  const pushPx = Math.max(0, ins.left - (VW - tablePx(fitD)) / 2);    // slide the table right only as far as the legend needs
+  return { x: cx - pushPx / VH * 2 * fitD * TAN, y: cy + shift, d: fitD };
 }
 const pxPerUnit = (d = cam.d) => VH / (2 * d * TAN);
 function screenToWorld(sx, sy, d = cam.d, cx = cam.x, cy = cam.y) {
@@ -735,7 +799,7 @@ function openDex(e, dir = 0) {
   if (!dex.open) { dex.open = true; dex.openedAt = performance.now(); dexEl.classList.add('open'); dexScrim.classList.add('open'); dexEl.scrollTop = 0;
     try { dexEl.focus({ preventScroll: true }); } catch {} }
   if (dir) { dexBody.classList.remove('slide-r', 'slide-l'); void dexBody.offsetWidth; dexBody.classList.add(dir > 0 ? 'slide-r' : 'slide-l'); }
-  animateBars(); setHover(null); drag = null; pinch = null; ptrs.clear(); stage.classList.remove('dragging');
+  animateBars(); cursor.on = false; setHover(null); drag = null; pinch = null; ptrs.clear(); stage.classList.remove('dragging');
   dexDrawGuy(clock.t);
   dexFocus(e);
   if (e.released) replayX(e);
@@ -756,6 +820,10 @@ $('dexDots').addEventListener('click', (ev) => { const b = ev.target.closest('.d
 // click outside closes (ignore the tail of the click / double-click that opened it)
 dexScrim.addEventListener('click', () => { if (performance.now() - dex.openedAt > 350) closeDex(); });
 for (const t of ['wheel', 'gesturestart', 'gesturechange']) dexScrim.addEventListener(t, (ev) => ev.preventDefault(), { passive: false });
+// the scrim sits over the table while the card is open: it forwards the mouse so the hover lift keeps running on the table outside the card.
+// The card is not part of the scrim, so a pointer over the card never reaches this handler.
+dexScrim.addEventListener('pointermove', (ev) => { if (ev.pointerType !== 'touch') hoverAt(ev.clientX, ev.clientY); });
+dexScrim.addEventListener('pointerleave', () => { cursor.on = false; });
 // swipe the stage on touch to step, like the dex
 { let sx = null; const st = $('dexStage');
   st.addEventListener('touchstart', (ev) => { sx = ev.touches[0] ? ev.touches[0].clientX : null; }, { passive: true });
@@ -814,13 +882,14 @@ const ptrs = new Map(); let drag = null, pinch = null, lastTap = 0;
 stage.addEventListener('pointerdown', (ev) => {
   try { stage.setPointerCapture(ev.pointerId); } catch {}
   ptrs.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+  if (ev.pointerType === 'touch') cursor.on = false;       // touch has no hover: nothing may stay raised
   cam.tween = null; cam.vx = cam.vy = 0;
   if (ptrs.size === 1) drag = { x: ev.clientX, y: ev.clientY, sx: ev.clientX, sy: ev.clientY, t: performance.now(), moved: false, samples: [] };
   else if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = { dist: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }; drag = null; }
 });
 stage.addEventListener('pointermove', (ev) => {
   const p = ptrs.get(ev.pointerId);
-  if (!p) { if (ev.pointerType === 'mouse') hoverAt(ev.clientX, ev.clientY); return; }
+  if (!p) { if (ev.pointerType !== 'touch') hoverAt(ev.clientX, ev.clientY); return; }
   p.x = ev.clientX; p.y = ev.clientY;
   if (pinch && ptrs.size >= 2) {
     const [a, b] = [...ptrs.values()], dist = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
@@ -830,7 +899,7 @@ stage.addEventListener('pointermove', (ev) => {
   }
   if (!drag) return;
   const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
-  if (!drag.moved && Math.hypot(ev.clientX - drag.sx, ev.clientY - drag.sy) > 6) { drag.moved = true; stage.classList.add('dragging'); setHover(null); }
+  if (!drag.moved && Math.hypot(ev.clientX - drag.sx, ev.clientY - drag.sy) > 6) { drag.moved = true; stage.classList.add('dragging'); cursor.on = false; setHover(null); }
   if (drag.moved) {
     const k = pxPerUnit(); cam.x -= dx / k; cam.y += dy / k; clampCam();
     const now = performance.now(); drag.samples.push({ t: now, x: dx / k, y: dy / k });
@@ -849,11 +918,16 @@ function endPtr(ev) {
       const dt = Math.max(16, now - s[0].t) / 1000; let sx = 0, sy = 0; for (const q of s) { sx += q.x; sy += q.y; }
       cam.vx = -sx / dt; cam.vy = sy / dt;
     }
+    if (ev.pointerType !== 'touch' && ev.type === 'pointerup') hoverAt(ev.clientX, ev.clientY);   // drag over: the lift wave resumes under the cursor
   } else if (ev.type === 'pointerup') tap(ev.clientX, ev.clientY);
   drag = null;
 }
 stage.addEventListener('pointerup', endPtr); stage.addEventListener('pointercancel', endPtr);
-stage.addEventListener('pointerleave', (ev) => { if (ev.pointerType === 'mouse' && !ptrs.size) setHover(null); });
+stage.addEventListener('pointerleave', (ev) => { if (ev.pointerType !== 'touch' && !ptrs.size) cursor.on = false; });
+// a pointer that leaves the page or loses the window never fires a leave on the stage: drop the hover so nothing stays raised
+document.documentElement.addEventListener('pointerleave', () => { cursor.on = false; });
+window.addEventListener('blur', () => { cursor.on = false; });
+document.addEventListener('visibilitychange', () => { if (document.hidden) cursor.on = false; });
 function tap(x, y) {
   const now = performance.now(), dbl = now - lastTap < 320; lastTap = now;
   const e = pick(x, y);
@@ -880,16 +954,45 @@ window.addEventListener('keydown', (ev) => {
   if (ev.key === 'f' || ev.key === '0') fit();
 });
 
-// hover + X replay
-let hoverEl = null; const tiltTarget = new THREE.Vector2();
+// hover lift + X replay
+// hoverAt() only records where the mouse is; updateHover() (every frame) turns that into a target lift per tile and springs each tile toward it.
 function setHover(e) {
   if (e === hoverEl) return;
   hoverEl = e; stage.classList.toggle('on-tile', !!e);
-  if (e) { uniforms.uHover.value = e.idx; uniforms.uHoverAmt.value = 0; if (e.released) replayX(e, true); }
+  if (e && e.released) replayX(e, true);
 }
-function hoverAt(x, y) {
-  const e = pick(x, y); setHover(e);
-  if (e) { const w = screenToWorld(x, y, cam.d - ZF); tiltTarget.set((w.x - e.x) / (T.W / 2), (w.y - e.y) / (T.H / 2)); }
+function hoverAt(x, y) { cursor.on = true; cursor.x = x; cursor.y = y; }
+const HK = HOVER.k, HC = 2 * HOVER.zeta * Math.sqrt(HOVER.k), HS = 1 / (2 * HOVER.sigma * HOVER.sigma), HSTEP = 1 / 120;
+let hoverBusy = false;
+function updateHover(dt) {
+  // 1. where is the cursor on the table? (re-checked every frame, so tiles moving under a still cursor lift and settle too)
+  let w = null;
+  if (cursor.on && !(drag && drag.moved) && !pinch) { setHover(pick(cursor.x, cursor.y)); w = screenToWorld(cursor.x, cursor.y, cam.d - ZF); }
+  else if (hoverEl) setHover(null);
+  if (!w && !hoverBusy) return;                         // nothing hovered and everything settled: free
+  // 2. target lift per tile: a gaussian of the distance (in tile pitches) from the cursor; the tile under it is always fully up
+  const n = Math.max(1, Math.ceil(dt / HSTEP)), h = dt / n, tk = Math.min(1, dt * HOVER.tiltRate);
+  let busy = false;
+  for (let i = 0; i < 118; i++) {
+    const e = EL[i]; let tgt = 0, tx = 0, ty = 0;
+    if (w) {
+      const dx = (w.x - e.x) / T.PX, dy = (w.y - e.y) / T.PY;
+      tgt = Math.exp(-(dx * dx + dy * dy) * HS); if (tgt < 0.004) tgt = 0;
+      if (e === hoverEl) { tgt = 1; tx = Math.max(-1.1, Math.min(1.1, (w.x - e.x) / (T.W / 2))); ty = Math.max(-1.1, Math.min(1.1, (w.y - e.y) / (T.H / 2))); }
+    }
+    // 3. damped spring: springy but calm (slight overshoot), so a sweep rolls a wave through the tiles with no snapping
+    let x = hov[i * 3], v = hovVel[i];
+    if (tgt !== 0 || x !== 0 || v !== 0) {
+      for (let s = 0; s < n; s++) { v += (HK * (tgt - x) - HC * v) * h; x += v * h; }
+      if (tgt === 0 && Math.abs(x) < 5e-4 && Math.abs(v) < 4e-3) x = v = 0; else busy = true;
+    }
+    hovVel[i] = v; hov[i * 3] = x;
+    const a = hovTilt[i * 2] += (tx - hovTilt[i * 2]) * tk, b = hovTilt[i * 2 + 1] += (ty - hovTilt[i * 2 + 1]) * tk;
+    if (Math.abs(a) < 1e-3 && tx === 0) hovTilt[i * 2] = 0; if (Math.abs(b) < 1e-3 && ty === 0) hovTilt[i * 2 + 1] = 0;
+    hov[i * 3 + 1] = hovTilt[i * 2]; hov[i * 3 + 2] = hovTilt[i * 2 + 1];
+    if (hovTilt[i * 2] !== 0 || hovTilt[i * 2 + 1] !== 0) busy = true;
+  }
+  hoverBusy = busy; aHov.needsUpdate = true;
 }
 const clock = { t: 0 };
 function replayX(e, soft = false) {
@@ -1001,6 +1104,20 @@ function drawFrames(g, sx, sy, k, t, ph, e) {
   (drawFrames.log || (drawFrames.log = {}))[e.sym + '.' + guyStyle] = drawFrames.last;
 }
 const _v = new THREE.Vector3();
+// One point of tile e (local coords: z 0 at the back, D at the front face) after the tile's idle float, hover lift (rise, grow, cursor tilt)
+// and cross-off pop: the same maths as tileXform() in the vertex shader, so the 2D guy overlay rides the lifted tile without drifting.
+const springJ = (u) => (u < 0 ? 0 : Math.exp(-u * 7) * Math.sin(u * 21));
+function tileFeet(e, lx, ly, lz, t, out) {
+  const i = e.idx, ph = iPos[i * 3 + 2], L = hov[i * 3], tl = Math.max(0, Math.min(1, L));
+  const bob = Math.sin(t * 1.25 + ph) * 0.045 + Math.sin(t * 0.67 + ph * 1.9) * 0.025;
+  const age = t - iData[i * 4 + 2], pop = e.released ? 0.06 * springJ(age - 0.30) + 0.09 * springJ(age - 0.68) : 0;
+  const sxy = 1 + pop + L * HOVER.grow, sz = 1 + pop * 0.6 + L * HOVER.grow, cz = T.D / 2;
+  const x = lx * sxy, y = ly * sxy, z = (lz - cz) * sz;
+  const ax = Math.sin(t * 0.83 + ph * 1.3) * 0.018 + hov[i * 3 + 2] * tl * HOVER.tilt, ay = Math.sin(t * 0.71 + ph * 0.7) * 0.022 + hov[i * 3 + 1] * tl * HOVER.tilt;
+  const ca = Math.cos(ax), sa = Math.sin(ax), cb = Math.cos(ay), sb = Math.sin(ay);
+  const y1 = ca * y - sa * z, z1 = sa * y + ca * z;
+  return out.set(e.x + cb * x + sb * z1, e.y + y1, T.LIFT + bob + L * HOVER.rise + pop * 0.4 + cz - sb * x + cb * z1);
+}
 function drawSprites(t) {
   const list = loaded[guyStyle].filter((e) => e.guy[guyStyle]);
   if (!list.length && !drawSprites.dirty) return;          // nothing to draw: leave the overlay untouched (free)
@@ -1008,9 +1125,9 @@ function drawSprites(t) {
   const k = pxPerUnit(cam.d - ZF) * DPR;
   for (const e of list) {
     const ph = iPos[e.idx * 3 + 2];
-    const bob = Math.sin(t * 1.25 + ph) * 0.045 + Math.sin(t * 0.67 + ph * 1.9) * 0.025 + (hoverEl === e ? uniforms.uHoverAmt.value * 0.16 : 0);
-    _v.set(e.x + SLOT.cx, e.y + SLOT.cy - SLOT.h * 0.38, ZF + bob).project(camera);       // feet point in the slot
+    tileFeet(e, SLOT.cx, SLOT.cy - SLOT.h * 0.38, T.D, t, _v).project(camera);              // feet point in the slot, on the lifted tile
     const sx = (_v.x * 0.5 + 0.5) * spc.width, sy = (-_v.y * 0.5 + 0.5) * spc.height;
+    (drawSprites.anch || (drawSprites.anch = {}))[e.sym] = [sx, sy];                          // test hook: where the guy's feet are drawn (device px)
     if (sx < -300 || sy < -300 || sx > spc.width + 300 || sy > spc.height + 300) continue;
     const g = e.guy[guyStyle];
     if (g.kind === 'strip') {
@@ -1059,9 +1176,7 @@ function frame(now) {
   uniforms.uTime.value = t; uniforms.uBoil.value = Math.floor(t * 6) % 3;
   uniforms.uPx.value = Math.min(2.2, Math.max(0.45, ppu / 85)) * DPR;
   uniforms.uHullW.value = Math.min(4.2, Math.max(0.9, ppu / 38)) / ppu;
-  uniforms.uHoverAmt.value += ((hoverEl ? 1 : 0) - uniforms.uHoverAmt.value) * Math.min(1, dt * 12);
-  uniforms.uTilt.value.lerp(tiltTarget, Math.min(1, dt * 10));
-  if (!hoverEl && uniforms.uHoverAmt.value < 0.01) uniforms.uHover.value = -1;
+  updateHover(dt);
   renderer.render(scene, camera);
   drawSprites(t);
   dexDrawGuy(t);
@@ -1072,7 +1187,7 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 document.getElementById('boot').classList.add('gone');
-window.__app = { cam, EL, fit, focusTile, pick, zoomAt, pxPerUnit, get ready() { return true; }, nRel, setStyle, guyLog: () => drawFrames.log || {}, openDex, closeDex, dexStep, dex };
+window.__app = { cam, EL, fit, focusTile, pick, zoomAt, pxPerUnit, get ready() { return true; }, nRel, setStyle, guyLog: () => drawFrames.log || {}, openDex, closeDex, dexStep, dex, hover: { lifts: () => Array.from({ length: 118 }, (_, i) => hov[i * 3]), cursor, HOVER, get el() { return hoverEl; }, get busy() { return hoverBusy; }, anchor: (sym) => (drawSprites.anch || {})[sym] } };
 window.__ready = true;
 </script>
 </body>
