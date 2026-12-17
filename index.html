@@ -89,7 +89,6 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .dex-head{grid-area:head;padding-right:40px;min-width:0}
 .dex-name{font-size:clamp(1.2rem,2.1vw,1.62rem);line-height:1.15;margin:2px 0 8px;display:inline-block;padding-bottom:5px;border-bottom:3px solid var(--accent)}
 .dex-num{color:var(--accent);margin-right:.3em}
-.dex-el{color:var(--ink-secondary)}
 .dex-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-size:.76rem;color:var(--ink-secondary)}
 .dex-meta b{color:var(--ink)}
 .dex-sym{display:inline-flex;align-items:baseline;gap:3px;padding:2px 8px 3px;border-radius:7px;border:1.5px solid #2E1C20;background:var(--cat,#e6cf9f);color:#2E1C20;font-weight:700;font-size:.8rem}
@@ -684,7 +683,7 @@ function fillDex(e) {
   dexEl.classList.toggle('dud', !e.released);
   dexEl.style.setProperty('--cat', e.cat.col);
   const num = `<span class="dex-num">#${String(e.n).padStart(3, '0')}</span>`;
-  $('dexName').innerHTML = e.released && d.guy ? `${num}${esc(d.guy)} <span class="dex-el">· ${esc(e.name)}</span>` : `${num}${esc(e.name)}`;
+  $('dexName').innerHTML = `${num}${esc(e.name)}`;
   const sym = `<span class="dex-sym">${esc(e.sym)}<small>${e.n}</small></span>`;
   if (!e.released) {
     $('dexMeta').innerHTML = `${sym}<span>${esc(e.name)} · ${esc(e.cat.label)}</span>`;

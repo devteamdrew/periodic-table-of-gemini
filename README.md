@@ -7,11 +7,11 @@ A periodic table tracker for Google's Gemini model releases, with a little pixel
 Every Gemini model is an element. 5 of 118 are out so far. Drag to pan, scroll or pinch to zoom, and click a released tile to open its card: the little guy, a short entry, and six benchmark bars (intelligence, coding, reasoning, speed, value, arena).
 
 <table><tr>
-<td align="center"><img src="guys/H/stack/still_256.png" width="128" height="128" alt="Proto"><br><b>Proto</b><br>1 H Hydrogen</td>
-<td align="center"><img src="guys/C/stack/still_256.png" width="128" height="128" alt="Sootle"><br><b>Sootle</b><br>6 C Carbon</td>
-<td align="center"><img src="guys/Ne/stack/still_256.png" width="128" height="128" alt="Novi"><br><b>Novi</b><br>10 Ne Neon</td>
-<td align="center"><img src="guys/Ar/stack/still_256.png" width="128" height="128" alt="Lord Argos"><br><b>Lord Argos</b><br>18 Ar Argon</td>
-<td align="center"><img src="guys/Ti/stack/still_256.png" width="128" height="128" alt="Brotanium"><br><b>Brotanium</b><br>22 Ti Titanium</td>
+<td align="center"><img src="guys/H/stack/still_256.png" width="128" height="128" alt="Hydrogen"><br><b>Hydrogen</b><br>1 H</td>
+<td align="center"><img src="guys/C/stack/still_256.png" width="128" height="128" alt="Carbon"><br><b>Carbon</b><br>6 C</td>
+<td align="center"><img src="guys/Ne/stack/still_256.png" width="128" height="128" alt="Neon"><br><b>Neon</b><br>10 Ne</td>
+<td align="center"><img src="guys/Ar/stack/still_256.png" width="128" height="128" alt="Argon"><br><b>Argon</b><br>18 Ar</td>
+<td align="center"><img src="guys/Ti/stack/still_256.png" width="128" height="128" alt="Titanium"><br><b>Titanium</b><br>22 Ti</td>
 </tr></table>
 
 ## Run it
@@ -29,7 +29,7 @@ node tools/sync-guys.mjs
 That regenerates `guys-manifest.js` from the guy folders. For the tile to show its little guy and a full card, the element also needs:
 
 - its pixel guy in `guys/<SYM>/stack/` (`meta.json`, the `idle/` and `idle_256/` frame sets, `strip.png`)
-- an entry in `data/descriptions.js` (guy name and a line or two of text)
+- an entry in `data/descriptions.js` (a line or two of text)
 - its numbers in `data/benchmarks.js`, keyed by symbol (missing numbers show as "no data")
 
 ## Credits
