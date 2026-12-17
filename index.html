@@ -3,8 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Gemini Periodic Table</title>
-<link rel="icon" href="data:,">
+<title>Periodic Table of Gemini</title>
+<link rel="icon" type="image/png" href="share/icon-64.png">
+<link rel="apple-touch-icon" href="share/icon-180.png">
+<meta name="description" content="A periodic table tracker for Google's Gemini model releases, with a little pixel guy for every released element.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Periodic Table of Gemini">
+<meta property="og:description" content="A periodic table tracker for Google's Gemini model releases, with a little pixel guy for every released element.">
+<meta property="og:url" content="https://devteamdrew.github.io/periodic-table-of-gemini/">
+<meta property="og:image" content="https://devteamdrew.github.io/periodic-table-of-gemini/share/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Periodic Table of Gemini: the released element tiles, each crossed off with its pixel guy">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Periodic Table of Gemini">
+<meta name="twitter:description" content="A periodic table tracker for Google's Gemini model releases, with a little pixel guy for every released element.">
+<meta name="twitter:image" content="https://devteamdrew.github.io/periodic-table-of-gemini/share/og.png">
 <!-- Classic scripts only: they load fine from file:// (ES module imports of local files do not). -->
 <script src="fonts/drew-sans.js"></script>
 <script src="releases.js"></script>
@@ -183,7 +197,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 <div id="stage"><canvas id="gl"></canvas><canvas id="sprites"></canvas></div>
 <div id="grain"></div>
 <header class="top">
-  <div><h1 class="brand">Gemini Periodic Table</h1><p class="hint">every Gemini model is an element</p></div>
+  <div><h1 class="brand">Periodic Table of Gemini</h1><p class="hint">every Gemini model is an element</p></div>
   <div class="top-end">
     <div class="counter" aria-live="polite"><span class="counter-line"><b id="count">0</b> / 118 released</span><div class="bar"><i id="bar"></i></div></div>
     <button class="action-btn" id="fit" type="button" title="Fit the table to the screen (or double-click empty space)">Fit</button>

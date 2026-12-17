@@ -1,4 +1,4 @@
-# Gemini periodic table: benchmark sources
+# Periodic Table of Gemini: benchmark sources
 
 Retrieved 2026-12-17. Companion to `benchmarks.js`. Every number below was read from a primary page: artificialanalysis.ai (AA), arena.ai, or Google's own docs and blog. Nothing is estimated or interpolated.
 

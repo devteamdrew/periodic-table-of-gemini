@@ -1,4 +1,4 @@
-// Gemini periodic table - benchmark data. Real, sourced numbers only; null = not available (see models[x].why and SOURCES.md).
+// Periodic Table of Gemini - benchmark data. Real, sourced numbers only; null = not available (see models[x].why and SOURCES.md).
 // Bar fill = clamp((value - floor) / (top - floor), 0, 1); works for inverted stats too (val: top = cheapest, floor = priciest).
 window.BENCH = {
   "retrieved": "2026-12-17",
