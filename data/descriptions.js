@@ -6,6 +6,9 @@ window.DESCRIPTIONS = {
   H: {
     text: 'A hyperactive first-born: a balloon kid tied to a sandbag, pumping a #1 foam finger until it flushes crimson and pops. Gemini 4 Hydrogen is the fast, low-cost tier for everyday coding and agent work, with a 1M-token context and a free tier.',
   },
+  He: {
+    text: 'A sun-maned lion cub too light for his own good: he takes a huge breath, floats off the ground, and his mighty roar comes out as a squeak. Gemini Helium is the fast, efficient tier for high-volume work, parallel agents and everyday tasks, with a 1M-token context and a free tier.',
+  },
   C: {
     text: 'A stubborn little coal tortoise that knows it is a diamond inside: put it under pressure and the gem on its back flares. Gemini 4 Carbon is the strongest reasoning tier, built for hard software engineering, maths, science and long multi-step agents.',
   },

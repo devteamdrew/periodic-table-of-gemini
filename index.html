@@ -742,7 +742,7 @@ const fmtDate = (iso) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '')
 const UNIT = { pts: 'pts', '%': '%', 'tok/s': 'tok/s', 'USD per 1M tokens': '/1M tok', Elo: 'Elo' };
 function statRow(st, sc, why, i) {
   const top = (st.topFrontier || st.top).value, floor = st.floor;
-  const scale = `${st.source} · ${st.metric}. Bar: ${floor} (empty) to ${top} (full, ${(st.topFrontier || st.top).model}${st.topFrontier ? ', best frontier model' : ''})${st.invert ? '; cheaper fills more' : ''}.`;
+  const scale = `${st.source} · ${(sc && sc.metric) || st.metric}. Bar: ${floor} (empty) to ${top} (full, ${(st.topFrontier || st.top).model}${st.topFrontier ? ', best frontier model' : ''})${st.invert ? '; cheaper fills more' : ''}.`;
   if (!sc || sc.value == null) {
     return `<a class="stat nodata" href="${esc(st.url)}" target="_blank" rel="noopener" title="${esc((why || 'No public score.') + ' ' + scale)}">
       <span class="stat-top"><span class="stat-label">${esc(st.label)}</span><span class="stat-val">no data</span></span><span class="stat-track"></span></a>`;
@@ -750,10 +750,10 @@ function statRow(st, sc, why, i) {
   const v = sc.value, f = Math.max(0, Math.min(1, (v - floor) / (top - floor)));
   const num = st.key === 'val' ? '$' + v.toFixed(2) : st.key === 'arena' ? String(Math.round(v)) : v.toFixed(1);
   const unit = UNIT[st.unit] ?? st.unit, glue = st.unit === '%' ? '' : ' ';
-  const mark = sc.derived ? `<span class="stat-mark" title="${esc(sc.note || 'derived value')}">≈</span>` : '';
+  const mark = sc.derived ? `<span class="stat-mark" title="${esc(sc.note || 'derived value')}">≈</span>` : '', flag = sc.flag ? `<span class="stat-mark">${esc(sc.flag)}</span>` : '';
   const rank = sc.rank ? ` · rank ${sc.rank}` : '';
-  return `<a class="stat" href="${esc(sc.url || st.url)}" target="_blank" rel="noopener" title="${esc(scale + rank + (sc.derived ? ' ' + (sc.note || '') : ''))}">
-    <span class="stat-top"><span class="stat-label">${esc(st.label)}</span><span class="stat-val">${mark}${num}${glue}<small>${esc(unit)}</small></span></span>
+  return `<a class="stat" href="${esc(sc.url || st.url)}" target="_blank" rel="noopener" title="${esc(scale + rank + (sc.note ? ' ' + sc.note : ''))}">
+    <span class="stat-top"><span class="stat-label">${esc(st.label)}</span><span class="stat-val">${mark}${num}${flag}${glue}<small>${esc(unit)}</small></span></span>
     <span class="stat-track"><span class="stat-fill" data-f="${f.toFixed(4)}" style="--i:${i}"></span></span></a>`;
 }
 function fillDex(e) {
@@ -779,13 +779,14 @@ function fillDex(e) {
   let note = '';
   if (m && m.status === 'deprecated') note = `<b>Deprecated ${esc(fmtDate(m.statusDate))}.</b> API calls to ${esc(m.name)} now go to Gemini 4 Carbon at Carbon rates. Its scores below are its own, from before the switch.`;
   if (m && m.status === 'restricted') note = `<b>Partner-only cyber-defence model.</b> Titanium has no public API, so it is not on the public leaderboards: five bars have no data. Value is worked out from Google's published price.`;
+  if (m && m.note) note = esc(m.note);
   if (!m) note = 'No benchmark data for this model yet.';
   $('dexNote').innerHTML = note;
   const stats = BENCH ? BENCH.stats : [];
   $('dexStats').innerHTML = stats.map((st, i) => statRow(st, m && m.scores ? m.scores[st.key] : null, m && m.why ? (m.why[st.key] || m.why.all) : '', i)).join('');
   const derived = stats.some((st) => m && m.scores && m.scores[st.key] && m.scores[st.key].derived);
   const src = (name) => { const st = stats.find((q) => q.source === name); return st ? `<a href="${esc(st.url)}" target="_blank" rel="noopener">${esc(name)}</a>` : esc(name); };
-  $('dexFoot').innerHTML = `<p>retrieved ${esc(BENCH ? BENCH.retrieved : '')} · ${src('Artificial Analysis')} · ${src('arena.ai')}</p>
+  $('dexFoot').innerHTML = `<p>retrieved ${esc((m && m.retrieved) || (BENCH ? BENCH.retrieved : ''))}${m && m.via ? ` · <a href="${esc(m.via.url)}" target="_blank" rel="noopener">${esc(m.via.label)}</a>` : ''} · ${src('Artificial Analysis')} · ${src('arena.ai')}</p>
     <p>Bars run from a fixed floor to the leaderboard top (speed and value: the best frontier model). Value: cheaper fills more.${derived ? ' ≈ = worked out from the published price, not measured.' : ''}</p>`;
   // dots
   $('dexDots').innerHTML = RELEASED_LIST.map((q) => `<button type="button" role="tab" class="dex-dot${q === e ? ' active' : ''}" aria-selected="${q === e}" aria-label="#${q.n} ${esc(q.name)}" data-n="${q.n}"></button>`).join('');

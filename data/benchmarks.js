@@ -182,6 +182,59 @@ window.BENCH = {
         }
       }
     },
+    "He": {
+      "name": "Gemini Helium",
+      "released": "2026-12-18",
+      "announced": "2026-12-18",
+      "status": "available",
+      "summary": "Google's fast, efficient tier for high-volume workloads, parallel agents and complex everyday tasks, succeeding Gemini 4 Hydrogen (1M-token context; $1.50 in / $7.50 out per 1M tokens, free tier available).",
+      "summaryUrl": "https://ai.google.dev/gemini-api/docs/models/gemini-helium",
+      "releasedUrl": "https://ai.google.dev/gemini-api/docs/changelog",
+      "id": "gemini-helium",
+      "retrieved": "2026-12-18",
+      "via": {
+        "label": "Google launch post",
+        "url": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-helium/"
+      },
+      "note": "* Intelligence uses the newer v5.1 index, so it does not compare with the other cards (v5.0.2). On v5.1 Hydrogen scores 50, not 54.1. Coding, speed and arena have no comparable public score yet.",
+      "variant": {
+        "aa": "Gemini Helium (xhigh), as quoted by Google",
+        "arena": null
+      },
+      "scores": {
+        "int": {
+          "value": 55,
+          "url": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-helium/",
+          "flag": "*",
+          "asOf": "2026-12-18",
+          "metric": "Intelligence Index v5.1",
+          "note": "This value is on Intelligence Index v5.1 (xhigh), quoted by Google from Artificial Analysis as a whole number on 2026-12-18. The other cards use v5.0.2; Hydrogen is 50 on v5.1."
+        },
+        "code": null,
+        "rsn": {
+          "value": 64.7,
+          "url": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-helium/",
+          "asOf": "2026-12-18",
+          "note": "Xhigh, quoted by Google from the Artificial Analysis leaderboard on 2026-12-18. The same table gives Hydrogen 58.8, matching its card."
+        },
+        "spd": null,
+        "val": {
+          "value": 3,
+          "url": "https://ai.google.dev/gemini-api/docs/pricing#gemini-helium",
+          "derived": true,
+          "asOf": "2026-12-18",
+          "inputPrice": 1.5,
+          "outputPrice": 7.5,
+          "note": "Computed (3*1.5+7.5)/4 from Google's published $1.50/$7.50 price using AA's 3:1 blend. AA does not list Helium yet."
+        },
+        "arena": null
+      },
+      "why": {
+        "code": "Artificial Analysis has not listed a Terminal-Bench 4.1 score for Helium (checked 2026-12-18). Google reports 60.0%, but it ran that itself with another harness and a cheating adjustment: it gives Hydrogen 59.7% where this table shows 55.1%, so the two do not compare.",
+        "spd": "Artificial Analysis has not listed an output speed for Helium yet (checked 2026-12-18), and Google published no tokens-per-second figure.",
+        "arena": "No Text Arena rating found for Helium: it is not in Arena's public leaderboard dataset (latest board dated 2026-12-15, before the release)."
+      }
+    },
     "C": {
       "name": "Gemini 4 Carbon",
       "released": "2026-11-10",

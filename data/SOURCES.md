@@ -1,12 +1,13 @@
 # Periodic Table of Gemini: benchmark sources
 
-Retrieved 2026-12-17. Companion to `benchmarks.js`. Every number below was read from a primary page: artificialanalysis.ai (AA), arena.ai, or Google's own docs and blog. Nothing is estimated or interpolated.
+Retrieved 2026-12-17 (Helium: 2026-12-18, see section 7). Companion to `benchmarks.js`. Every number below was read from a primary page: artificialanalysis.ai (AA), arena.ai, or Google's own docs and blog. Nothing is estimated or interpolated.
 
 ## 1. Models
 
 | Key | Official name | Released (public) | Announced | Status | Source |
 |---|---|---|---|---|---|
 | H | Gemini 4 Hydrogen (`gemini-4-hydrogen`) | 2026-11-12 | 2026-11-12 | available, free tier | Gemini API changelog https://ai.google.dev/gemini-api/docs/changelog ; model page https://ai.google.dev/gemini-api/docs/models/gemini-4-hydrogen |
+| He | Gemini Helium (`gemini-helium`, no "4" in its name) | 2026-12-18 | 2026-12-18 | available, free tier | changelog (entry 2026-12-18); https://ai.google.dev/gemini-api/docs/models/gemini-helium ; blog https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-helium/ |
 | C | Gemini 4 Carbon (`gemini-4-carbon`) | 2026-11-10 | 2026-10-28 (Google blog) | available | changelog; https://ai.google.dev/gemini-api/docs/models/gemini-4-carbon ; blog https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-4-carbon/ |
 | Ne | Gemini 4 Neon (`gemini-4-neon`) | 2026-11-18 | 2026-11-18 | available | changelog; https://ai.google.dev/gemini-api/docs/models/gemini-4-neon |
 | Ar | Gemini 4 Argon (`gemini-4-argon`) | 2026-10-13 | 2026-09-30 (to trusted cyber defenders, "rolling out soon") | DEPRECATED. From 2026-12-15 API calls route to Carbon at Carbon rates; not selectable in AI Studio | changelog (entries 2026-10-13, 2026-12-01, 2026-12-15); https://ai.google.dev/gemini-api/docs/models/gemini-4-argon ; blog https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-4-argon/ |
@@ -14,7 +15,7 @@ Retrieved 2026-12-17. Companion to `benchmarks.js`. Every number below was read 
 
 "Released" is the date the model became publicly callable per the Gemini API changelog. The dates (Argon 13 Oct, Carbon 10 Nov, Hydrogen 12 Nov, Neon 18 Nov) are confirmed by Google's own changelog. The "Gemini 4" grouping holds for H, C, Ne, Ar. Titanium is branded "Gemini Titanium" (the blog never calls it Gemini 4 Titanium).
 
-Prices (Google changelog, paid tier, per 1M tokens in/out): Hydrogen $1.50/$7.50, Neon $3/$15, Carbon $4/$20 (introductory $2/$10 ended 2026-11-30), Argon $4/$20, Titanium $6/$30 (blog).
+Prices (Google changelog, paid tier, per 1M tokens in/out): Hydrogen $1.50/$7.50, Helium $1.50/$7.50, Neon $3/$15, Carbon $4/$20 (introductory $2/$10 ended 2026-11-30), Argon $4/$20, Titanium $6/$30 (blog).
 
 ## 2. The six stats
 
@@ -40,6 +41,7 @@ All AA values were read from the AA model pages and the AA leaderboard payload o
 | Model | INT (pts) | CODING (%) | REASONING (%) | SPEED (tok/s) | VALUE ($/1M, 3:1) | ARENA (Elo) |
 |---|---|---|---|---|---|---|
 | Hydrogen (AA Xhigh / Arena xHigh) | 54.1 | 55.1 | 58.8 | 196.1 | 3.00 | 1495 (#15) |
+| Helium (xhigh, 2026-12-18) | 55 (index v5.1, NOT v5.0.2) | null | 64.7 | null | 3.00 (derived) | null |
 | Carbon (High) | 60.1 | 66.2 | 69.1 | 83.6 | 8.00 | 1528 (#2) |
 | Neon (Xhigh / xHigh) | 61.5 | 65.2 | 71.3 | 120.4 | 6.00 | 1511 (#5) |
 | Argon (High) | 50.5 | 58.1 | 56.7 | 79.9 | 8.00 | 1523 (#3) |
@@ -86,3 +88,23 @@ Floors marked "design" are empty-bar anchors chosen to make bars readable, not m
 - **Fetching.** AA pages were read as server-rendered pages (curl) and parsed from the embedded Next.js payload. arena.ai returns 403 to plain curl, so its leaderboards were read with a headless browser script. No logins or API keys were used.
 - **Arena payload oddity.** The Arena data lists Neon's input/output price as $1.5/$7.5 (Hydrogen's price). The prices in this file come from Google's changelog and AA, not Arena.
 - **Sources.** Every stored number is primary-sourced: artificialanalysis.ai, arena.ai, and Google's own docs and blog.
+
+
+## 7. Helium (added 2026-12-18)
+
+Google released Gemini Helium on 2026-12-18: the Gemini API changelog lists `gemini-helium` as generally available on the free and paid tiers, and the launch post is dated the same day. Google describes it as succeeding Gemini 4 Hydrogen. Web search results still called it an unreleased rumour that day; Google's own pages are the evidence used here.
+
+Every other model keeps its 2026-12-17 values. Only Helium is dated 2026-12-18.
+
+| Stat | Value | Source and reasoning |
+|---|---|---|
+| INTELLIGENCE | 55, flagged `*` | https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-helium/ : "Artificial Analysis Intelligence Index v5.1 with a score of 55 at its xhigh thinking level". A whole number, quoted by Google; its methodology PDF says the index results are sourced from Artificial Analysis. **Different index version:** AA moved from v5.0.2 to v5.1 after our snapshot. On v5.1 Hydrogen xhigh is 49.93 (read on AA, 2026-12-18) against 54.1 on our card, so 55 must not be compared with the other cards. The card says so. |
+| CODING | null | AA lists no Helium score. Google's table gives Terminal-Bench 4.1 = 60.0%, but the methodology PDF says it is self-computed with the Antigravity CLI harness and cheating-adjusted. The same table gives Hydrogen 59.7% against AA's 55.1%, so it is a different measurement. |
+| REASONING | 64.7 | Same post: HLE-Diamond 64.7% at xhigh. The methodology PDF says HLE-Diamond is sourced from the AA leaderboard, and its Hydrogen value (58.8%) equals ours. |
+| SPEED | null | AA has no Helium entry; Google gives no tokens-per-second figure. |
+| VALUE | 3.00, derived | https://ai.google.dev/gemini-api/docs/pricing#gemini-helium : $1.50 in / $7.50 out. (3 x 1.5 + 7.5) / 4 = $3.00. Same as Hydrogen. |
+| ARENA | null | Not in Arena's public dataset (https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset, `text` / `latest`, board dated 2026-12-15). arena.ai itself returned a bot check on 2026-12-18, so the live page was not read. The post quotes other Arena boards (Code Arena WebDev 1,755; Agent Arena 1,284), which are not the Text Arena used here. |
+
+Methodology PDF: https://deepmind.google/models/evals-methodology/gemini-helium . Checked on AA on 2026-12-18: `models/gemini-helium` returned 404, and the models leaderboard had no mention of Helium.
+
+**To refresh:** once AA and Arena list Helium, re-read all models together on index v5.1, so every card is on one version, and drop the `*`.
